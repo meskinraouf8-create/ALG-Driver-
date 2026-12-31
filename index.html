@@ -262,8 +262,8 @@ const facadeN=(()=>{const N=256,cv=document.createElement('canvas');cv.width=cv.
 const facadeR=roughTex((x,y)=>{const win=x>=16&&x<230&&y>=18&&y<230&&(x-16)%60<34&&(y-18)%58<38;return win?.12:.88+hs2(x,y)*.12});
 const facade=new T.CanvasTexture(fc);facade.encoding=T.sRGBEncoding;
 const townI=[],streetI=[],dum=new T.Object3D();let scroll=0;
-function place(o){o.userData.L.forEach(([x,y,z,sx,sy,sz,ry],i)=>{dum.position.set(x,y,((z+scroll-12)%192+192)%192-180);dum.scale.set(sx,sy,sz);dum.rotation.y=ry||0;dum.updateMatrix();o.setMatrixAt(i,dum.matrix)});o.instanceMatrix.needsUpdate=true}
-function inst(g,m,L){const o=new T.InstancedMesh(g,m,L.length);o.userData.L=L;o.frustumCulled=false;o.receiveShadow=true;place(o);S.add(o);return o}
+function place(o){o.userData.L.forEach(([x,y,z,sx,sy,sz,ry],i)=>{dum.position.set(x,y,((z+scroll-12)%192+192)%192-180);dum.scale.set(sx,sy,sz);dum.rotation.y=ry||0;dum.updateMatrix();o.setMatrixAt(i,dum.matrix);dum.position.z+=192;dum.updateMatrix();o.setMatrixAt(i+o.userData.L.length,dum.matrix)});o.instanceMatrix.needsUpdate=true}
+function inst(g,m,L){const o=new T.InstancedMesh(g,m,L.length*2);o.userData.L=L;o.frustumCulled=false;o.receiveShadow=true;place(o);S.add(o);return o}
 function clearInst(a){a.forEach(o=>{S.remove(o);o.dispose()});a.length=0}
 // أرصفة وأعمدة الإنارة
 const paving=(()=>{const N=128,H=(x,y)=>((x+N)%N)%64<3||((y+N)%N)%64<3?0:1,
@@ -430,16 +430,39 @@ function showTown(on){town.concat(townI).forEach(o=>o.visible=on)}
 let fork=null,branches=[];
 function signTex(t){const cv=document.createElement('canvas');cv.width=256;cv.height=80;const g=cv.getContext('2d');g.fillStyle='#1457a8';g.fillRect(0,0,256,80);g.strokeStyle='#fff';g.lineWidth=6;g.strokeRect(3,3,250,74);g.fillStyle='#fff';g.font='bold 42px system-ui';g.textAlign='center';g.textBaseline='middle';g.direction='rtl';g.fillText(t,128,42,240);const x=new T.CanvasTexture(cv);x.encoding=T.sRGBEncoding;return x}
 function clearFork(){if(fork){S.remove(fork);fork=null}}
-function leave(){road=true;d=0;showTown(false);clearFork();
+function leave(){road=true;d=0;cars=cars.filter(k=>k.o.position.z>8||(S.remove(k.o),false));showTown(false);clearFork();
  branches=[...NB[+$('wil').value]].sort((a,b)=>POS[a][1]-POS[b][1]);const n=branches.length,w=12.8/n;fork=new T.Group();country(true);
  const grass=std(SOUTH.includes(+$('wil').value+1)?'#c99a62':'#5f8a40',0,1),tar=std('#3a3c40',0,.9);
  grass.normalMap=earth.normalMap;grass.map=earth.map;tar.map=asphalt.map;tar.color.set(0xffffff);tar.normalMap=asphalt.normalMap;tar.roughnessMap=asphalt.roughnessMap;
  mesh(box(17,.02,200),grass,0,.03,-101,fork);mesh(box(12.8,.02,.6),white,0,.06,0,fork);
- branches.forEach((id,i)=>{const x=-6.4+w*(i+.5),ang=n>1?(i/(n-1)-.5)*1.2:0;
-  const r=new T.Group();r.position.set(x,.045+i*.003,0);r.rotation.y=-ang;fork.add(r);
-  mesh(box(Math.max(1.3,w*.7),.02,90),tar,0,0,-45,r);for(const e of[-1,1])mesh(box(.14,.04,90),white,e*Math.max(.65,w*.35),.01,-45,r);
-  const sw=Math.max(2.1,w*.95),y=4.2+(n>4&&i%2?1.3:0);mesh(new T.PlaneGeometry(sw,sw*.32),new T.MeshBasicMaterial({map:signTex(W[id])}),x,y,i%2*.05,fork);mesh(box(.08,y,.08),steel,-6.4+w*i,y/2,-.1,fork)});
- fork.position.z=-220;S.add(fork);notify('مفترق طرق: كون فالممر تاع الولاية اللي تحبها')}
+ const tex=(W2,H2,f)=>{const cv=document.createElement('canvas');cv.width=W2;cv.height=H2;const g=cv.getContext('2d');f(g);const t=new T.CanvasTexture(cv);t.encoding=T.sRGBEncoding;t.anisotropy=8;return t};
+ const paint=(t,pw,ph,x,z,p)=>{const o=mesh(new T.PlaneGeometry(pw,ph),new T.MeshStandardMaterial({map:t,transparent:true,roughness:.6}),x,.09,z,p);o.rotation.x=-Math.PI/2;o.castShadow=false};
+ const hatch=tex(64,64,g=>{g.fillStyle='#3a3c40';g.fillRect(0,0,64,64);g.strokeStyle='#eee';g.lineWidth=14;for(const k of[-64,0,64]){g.beginPath();g.moveTo(k,64);g.lineTo(k+64,0);g.stroke()}});
+ hatch.wrapS=hatch.wrapT=T.RepeatWrapping;hatch.repeat.set(.6,.6);
+ const arrow=tex(64,192,g=>{g.fillStyle='#eee';g.fillRect(25,70,14,115);g.beginPath();g.moveTo(32,6);g.lineTo(58,76);g.lineTo(6,76);g.fill()});
+ const hw=Math.max(.65,w*.4),L=60,An=i=>n>1?(i/(n-1)-.5)*1.2:0,X=i=>-6.4+w*(i+.5);
+ mesh(box(12.8,.02,8),tar,0,.045,-2,fork);
+ branches.forEach((id,i)=>{const x=X(i),ang=An(i);
+  const r=new T.Group();r.position.set(x,.05+i*.003,0);r.rotation.y=-ang;fork.add(r);
+  mesh(box(hw*2,.02,90),tar,0,0,-45,r);for(const e of[-1,1])mesh(box(.12,.02,90),white,e*hw,.02,-45,r);
+  paint(arrow,Math.min(1,w*.5),4,x,9,fork);
+  // حاجز حديدي فالأطراف
+  for(const e of[-1,1])if(e<0?i==0:i==n-1){mesh(box(.08,.3,80),steel,e*(hw+.5),.7,-44,r);for(let k=4;k<=84;k+=5)mesh(box(.12,.7,.12),steel,e*(hw+.5),.35,-k,r)}
+  if(i){ // مثلث مخطط ومخمد الصدمات بين الطريقين
+   const q=i-1,sh=new T.Shape();sh.moveTo(-6.4+w*i,0);sh.lineTo(X(q)+Math.sin(An(q))*L+hw,L);sh.lineTo(x+Math.sin(ang)*L-hw,L);
+   const m=mesh(new T.ShapeGeometry(sh),new T.MeshStandardMaterial({map:hatch,roughness:.7,side:T.DoubleSide}),0,.1,0,fork);m.rotation.x=-Math.PI/2;m.castShadow=false;
+   const nx=-6.4+w*i+(Math.sin(An(q))+Math.sin(ang))*9;
+   for(let k=0;k<3;k++)mesh(box(.5,.7,.5),std(k%2?'#111111':'#f2b705',0,.5),nx,.45,-18-k*.55,fork)}
+  // لوحة زرقا فوق الممر
+  const two=n>4&&i%2,sw=Math.min(4,Math.max(2.1,w*.96)),sh2=sw*.55,y=5.2+(two?sh2+.15:0);
+  const t=tex(384,212,g=>{g.fillStyle='#1457a8';g.fillRect(0,0,384,212);g.strokeStyle='#fff';g.lineWidth=8;g.strokeRect(8,8,368,196);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.direction='rtl';
+   g.font='bold 62px system-ui';g.fillText(W[id],192,64,350);g.font='bold 40px system-ui';g.fillText('ولاية '+(id+1),192,128,340);g.fillText(i<(n-1)/2?'↖':i>(n-1)/2?'↗':'↑',192,176)});
+  mesh(new T.PlaneGeometry(sw,sh2),new T.MeshBasicMaterial({map:t}),x,y,two?.25:.2,fork)});
+ // الرواق المعدني
+ for(const e of[-7.4,7.4]){mesh(box(.28,6.6,.28),steel,e,3.3,0,fork);mesh(box(.8,.5,.8),concrete,e,.25,0,fork)}
+ for(const y of[5.5,6.5])mesh(box(15,.14,.14),steel,0,y,0,fork);
+ for(let x=-7;x<7;x+=1)mesh(box(.07,1.4,.07),steel,x+.5,6,0,fork).rotation.z=x%2?.75:-.75;
+ fork.position.z=-220;S.add(fork);notify('مفترق طرق: نقص السرعة وكون فالممر تاع ولايتك')}
 const lanePick=()=>branches[Math.max(0,Math.min(branches.length-1,(px+6.4)/12.8*branches.length|0))];
 function arrive(){road=false;d=0;clearFork();country(false);$('wil').value=target;setup();notify('مرحبا بيك في '+city)}
 $('wil').onchange=$('wx').onchange=$('tm').onchange=setup;setup();
@@ -603,6 +626,14 @@ function stripDraw(){strip.style.display=fork&&run?'flex':'none';if(!fork)return
  strip.innerHTML=branches.map((id,i)=>'<div style="flex:1;min-width:0;text-align:center;font-size:11px;font-weight:700;padding:4px 1px;border:2px solid #fff;border-radius:6px;background:'+(id===sel?'#e8a400':'#1457a8cc')+'">'+(i<branches.length/2?'↖':'↗')+'<br>'+W[id]+'</div>').join('')}
 const fade=document.createElement('div');fade.style.cssText='position:absolute;inset:0;background:#000;opacity:0;transition:opacity .4s;pointer-events:none;z-index:4';$('wrap').append(fade);
 for(let i=0;i<16;i++)for(const sd of[-1,1]){const p=new T.Group();mesh(new T.CylinderGeometry(.12,.2,5,8),wood,0,2.5,0,p);for(let k=0;k<7;k++){const l=mesh(box(2,.05,.4),leaf,0,5,0,p);l.rotation.set(0,k*.9,-.35,'YXZ');l.translateX(1)}p.position.set(sd*9.4,0,-i*12-6);p.scale.set(1.25,1.5,1.25);S.add(p);moving.push(p);urban.push(p)}
+// العالم ورا السيارة: نسخة من الطريق والأشياء المتحركة
+const longs=S.children.filter(o=>{const p=o.geometry&&o.geometry.parameters;return p&&(p.height===300||p.height===400||p.depth===300)}),twins=new Map();
+function behind(){for(const o of [...longs,...moving]){if(o===mark||o===fork)continue;let t=twins.get(o);if(!t){t=o.clone();S.add(t);twins.set(o,t)}}
+ for(const [o,t] of twins){if(!o.parent){S.remove(t);twins.delete(o);continue}
+  const p=o.geometry&&o.geometry.parameters;t.position.copy(o.position);t.position.z+=longs.includes(o)?(p.height===400?400:300):192;t.visible=o.visible}}
+// زر يقدمك للمفترق مباشرة
+const jump=document.createElement('button');jump.textContent='🔀 مفترق';jump.style.cssText='font-size:13px;padding:0 8px';$('hud').append(jump);
+jump.onclick=()=>{if(!run)$('go').click();if(chase)stopChase();if(!road){leave();v=45}if(fork)fork.position.z=-60};
 function loop(now){
  const dt=Math.min((now-last)/1000,.05)||0;last=now;
  hum(dt);
@@ -613,7 +644,7 @@ function loop(now){
   paving.map.offset.y=paving.normalMap.offset.y=paving.roughnessMap.offset.y=(paving.map.offset.y+m/1.5)%1;scroll=(scroll+m)%192;townI.forEach(place);streetI.forEach(place);countryI.forEach(place);
   asphalt.map.offset.y=(asphalt.map.offset.y+m/4)%1;asphalt.normalMap.offset.y=asphalt.roughnessMap.offset.y=asphalt.map.offset.y;
   for(const o of moving){o.position.z+=m;if(o.position.z>12)o.position.z-=192}
-  if(next<=0){const truck=Math.random()<.3,l=Math.random()*4|0,dir=l<2?-1:1;
+  if(next<=0&&!fork){const truck=Math.random()<.3,l=Math.random()*4|0,dir=l<2?-1:1;
    if(!cars.some(k=>k.lane===l&&(k.o.position.z<-200||k.o.position.z>20)||k.lane===(l^1)&&k.o.position.z<-190)){const o=car(['#c0392b','#1f5fbf','#1e9e5a','#222222','#e67e22','#d9d9d9','#7d3c98','#f1c40f','#16a085'][Math.random()*9|0],truck),back=truck?6.01:1.91;
     const s=truck?70+Math.random()*10:95+Math.random()*25;
     o.position.set(LANES[l],0,!truck&&dir>0&&s>v?45:-250);
@@ -636,7 +667,7 @@ function loop(now){
  if(!run)steer*=.9;camX+=(px-camX)*Math.min(1,dt*5);me.position.x=px;me.rotation.set(0,-steer*.16,steer*.035);pull+=((chase?1:0)-pull)*Math.min(1,dt*3);cam.position.set(camX*.75,3+pull*2.5,8.5+pull*7);const look=new T.Vector3(camX*.8+steer*.8,.8,-8),pivot=new T.Vector3(px,.8,0),Y=new T.Vector3(0,1,0);
  cam.position.sub(pivot).applyAxisAngle(Y,yaw).add(pivot);cam.position.y=Math.max(1.5,cam.position.y+tilt);look.sub(pivot).applyAxisAngle(Y,yaw).add(pivot);cam.lookAt(look);
  $('km').textContent=d.toFixed(1)+' كلم';$('city').textContent=road?'الطريق ← '+W[target]:city;$('spd').textContent=Math.round(run?v:0)+' كم/سا'+(chase?' · 🚓 '+Math.max(0,Math.round(chase.gap))+' م':'');
- fx?fx.render():R.render(S,cam);if(run){mirror();hudDraw()}stripDraw();gauge.style.display=mini.style.display=run?'block':'none';requestAnimationFrame(loop)}
+ behind();fx?fx.render():R.render(S,cam);if(run){mirror();hudDraw()}stripDraw();gauge.style.display=mini.style.display=run?'block':'none';requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
